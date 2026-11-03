@@ -13,6 +13,7 @@ import { Card } from './ui/card';
 import ScanProgress from './ScanProgress';
 import { LoadingState } from './ui/loading-state';
 import { Select } from './ui/select';
+import { refusedReason } from '../api/revisions';
 
 interface Props {
   siteId: string;
@@ -231,6 +232,7 @@ export default function SiteScannerTab({ siteId }: Props) {
       trackFeatureUsage('scan', 'schedule_change', { site_id: siteId });
       setSelectedSchedule(null); // reset to server state
     },
+    onError: () => setSelectedSchedule((value) => (value === 'custom' ? value : null)),
   });
 
   const handleScheduleChange = (value: string) => {
@@ -316,6 +318,11 @@ export default function SiteScannerTab({ siteId }: Props) {
             <span className="text-xs text-text-secondary">Saving…</span>
           )}
         </div>
+        {scheduleMutation.isError && (
+          <Alert variant="error" className="mt-3">
+            {refusedReason(scheduleMutation.error) ?? 'Failed to save the schedule. Please try again.'}
+          </Alert>
+        )}
         {currentCron && (
           <p className="mt-2 text-xs text-text-secondary">
             Current schedule: <code className="rounded bg-mist px-1.5 py-0.5 font-mono">{currentCron}</code>
@@ -342,7 +349,8 @@ export default function SiteScannerTab({ siteId }: Props) {
 
       {triggerMutation.isError && (
         <Alert variant="error" className="mb-4">
-          Failed to trigger scan. A scan may already be in progress.
+          {refusedReason(triggerMutation.error) ??
+            'Failed to trigger scan. A scan may already be in progress.'}
         </Alert>
       )}
 

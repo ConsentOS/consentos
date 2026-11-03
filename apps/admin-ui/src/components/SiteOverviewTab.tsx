@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { refusedReason } from '../api/revisions';
 import { deleteSite } from '../api/sites';
 import { useSiteSetup } from '../hooks/useSiteSetup';
 import InstallationStatus from './InstallationStatus';
@@ -133,7 +134,8 @@ export default function SiteOverviewTab({ site, config }: Props) {
           {deleteMutation.isError && (
             <p className="text-sm text-status-error-fg">
               Couldn't delete the site.{' '}
-              {(deleteMutation.error as Error).message ?? 'Please try again.'}
+              {refusedReason(deleteMutation.error) ??
+                (deleteMutation.error as Error).message ?? 'Please try again.'}
             </p>
           )}
           <div className="flex justify-end gap-2">

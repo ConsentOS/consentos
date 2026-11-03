@@ -26,6 +26,7 @@ from src.schemas.revision import (
     RevisionSummary,
     RollbackRequest,
 )
+from src.services.action_checks import ActionContext, ensure_allowed
 from src.services.config_diff import EMPTY, Version, diff_versions
 from src.services.config_preview import create_preview_token
 from src.services.config_publishing import (
@@ -102,6 +103,9 @@ async def discard(
     changes if inherited defaults have changed.
     """
     await _require_org_site(site_id, current_user, db)
+    await ensure_allowed(
+        db, ActionContext(current_user.organisation_id, "site.write", site_id, "POST")
+    )
     try:
         await discard_draft(db, site_id)
     except SiteNotFoundError as exc:

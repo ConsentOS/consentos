@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deleteSiteGroup, listSiteGroups } from '../api/site-groups';
+import { updateSite } from '../api/sites';
 import SitesPage from '../pages/SitesPage';
-import type { Site } from '../types/api';
+import type { Site, SiteGroup } from '../types/api';
 
 function site(overrides: Partial<Site>): Site {
   return {
@@ -51,7 +53,7 @@ vi.mock('../api/setup', () => ({
 }));
 
 vi.mock('../api/site-groups', () => ({
-  listSiteGroups: () => Promise.resolve([]),
+  listSiteGroups: vi.fn(() => Promise.resolve([])),
   createSiteGroup: vi.fn(),
   deleteSiteGroup: vi.fn(),
 }));
@@ -118,5 +120,29 @@ describe('SitesPage', () => {
     // Only site-3, which has no setup in progress, shows these.
     expect(screen.getAllByText('Not yet published')).toHaveLength(2);
     expect(screen.getAllByText('Not detected')).toHaveLength(2);
+  });
+
+  it('shows the reason when a group change is refused', async () => {
+    const refusal = (detail: string) => ({
+      response: { status: 403, data: { detail, code: 'action_refused' } },
+    });
+    vi.mocked(listSiteGroups).mockResolvedValue([{ id: 'group-1', name: 'Shops' }] as SiteGroup[]);
+    vi.mocked(deleteSiteGroup).mockRejectedValue(refusal('Deleting is paused'));
+    vi.mocked(updateSite).mockRejectedValue(refusal('Moving is paused'));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SitesPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByText('Delete group'));
+    expect(await screen.findByText('Deleting is paused')).toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'group-1' } });
+    expect(await screen.findByText('Moving is paused')).toBeInTheDocument();
+    expect(screen.queryByText('Deleting is paused')).not.toBeInTheDocument();
   });
 });

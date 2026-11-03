@@ -19,6 +19,7 @@ from src.schemas.installation import (
     InstallationResponse,
     InstallationSummary,
 )
+from src.services.action_checks import guard_writes
 from src.services.dependencies import require_role
 from src.services.installation import (
     diagnose,
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 # Registered before the sites router, so ``/sites/installations`` isn't
 # taken for a site ID.
-router = APIRouter(prefix="/sites", tags=["installation"])
+router = APIRouter(prefix="/sites", tags=["installation"], dependencies=[guard_writes("site")])
 
 CHECK_TIMEOUT_SECONDS = 45
 

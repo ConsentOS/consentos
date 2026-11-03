@@ -33,7 +33,8 @@ vi.mock('../api/setup', () => ({
     Promise.resolve({ steps: [], done: 6, total: 6, complete: true, dismissed: true }),
 }));
 
-vi.mock('../api/revisions', () => ({
+vi.mock('../api/revisions', async () => ({
+  ...(await vi.importActual<typeof import('../api/revisions')>('../api/revisions')),
   getDraftStatus: () =>
     Promise.resolve({
       live_revision: null,
@@ -133,6 +134,20 @@ describe('SiteOverviewTab danger zone', () => {
 
     await waitFor(() => expect(mockDeleteSite).toHaveBeenCalledWith('site-1'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sites'));
+  });
+
+  it('shows the reason when deletion is refused', async () => {
+    mockDeleteSite.mockRejectedValueOnce({
+      response: { status: 403, data: { detail: 'Deleting is paused', code: 'action_refused' } },
+    } as unknown as Error);
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete site' }));
+    fireEvent.change(screen.getByLabelText('Type the domain to confirm deletion'), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete site' }).at(-1)!);
+
+    expect(await screen.findByText(/Deleting is paused/)).toBeInTheDocument();
   });
 
   it('shows an error message when deletion fails', async () => {
