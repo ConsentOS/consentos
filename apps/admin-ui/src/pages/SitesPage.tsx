@@ -18,6 +18,7 @@ import { Alert } from '../components/ui/alert.tsx';
 import { EmptyState } from '../components/ui/empty-state.tsx';
 import { LoadingState } from '../components/ui/loading-state.tsx';
 import type { InstallationSummary, Site, SiteGroup, SiteSetupSummary } from '../types/api';
+import { refusedReason } from '../api/revisions';
 
 export default function SitesPage() {
   const queryClient = useQueryClient();
@@ -25,6 +26,7 @@ export default function SitesPage() {
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [createGroupError, setCreateGroupError] = useState('');
+  const [groupActionError, setGroupActionError] = useState('');
   const { data: sites, isLoading: sitesLoading, error: sitesError } = useQuery({
     queryKey: ['sites'],
     queryFn: listSites,
@@ -43,13 +45,15 @@ export default function SitesPage() {
       setNewGroupName('');
       setCreateGroupError('');
     },
-    onError: () => {
-      setCreateGroupError('Failed to create group. Name may already exist.');
+    onError: (err) => {
+      setCreateGroupError(refusedReason(err) ?? 'Failed to create group. Name may already exist.');
     },
   });
 
   const deleteGroupMutation = useMutation({
     mutationFn: deleteSiteGroup,
+    onMutate: () => setGroupActionError(''),
+    onError: (err) => setGroupActionError(refusedReason(err) ?? 'Failed to delete the group.'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-groups'] });
       queryClient.invalidateQueries({ queryKey: ['sites'] });
@@ -59,6 +63,8 @@ export default function SitesPage() {
   const assignGroupMutation = useMutation({
     mutationFn: ({ siteId, groupId }: { siteId: string; groupId: string | null }) =>
       updateSite(siteId, { site_group_id: groupId }),
+    onMutate: () => setGroupActionError(''),
+    onError: (err) => setGroupActionError(refusedReason(err) ?? "Failed to change the site's group."),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sites'] });
       queryClient.invalidateQueries({ queryKey: ['site-groups'] });
@@ -108,6 +114,12 @@ export default function SitesPage() {
       {sitesError && (
         <Alert variant="error">
           Failed to load sites. Please try again.
+        </Alert>
+      )}
+
+      {groupActionError && (
+        <Alert variant="error" className="mb-4">
+          {groupActionError}
         </Alert>
       )}
 

@@ -11,12 +11,13 @@ from src.db import get_db
 from src.models.site import Site
 from src.schemas.auth import CurrentUser
 from src.schemas.site_setup import SiteSetupResponse, SiteSetupSummary
+from src.services.action_checks import guard_writes
 from src.services.dependencies import require_role
 from src.services.site_setup import load_setup_facts, summarise
 
 # Registered before the sites router, so ``/sites/setup-summary`` isn't
 # taken for a site ID.
-router = APIRouter(prefix="/sites", tags=["setup"])
+router = APIRouter(prefix="/sites", tags=["setup"], dependencies=[guard_writes("site")])
 
 
 @router.get("/setup-summary", response_model=list[SiteSetupSummary])

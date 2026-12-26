@@ -20,6 +20,13 @@ vi.mock('../api/scanner', () => ({
   getScanDiff: (...args: unknown[]) => mockGetScanDiff(...(args as [])),
 }));
 
+const mockUpdateSiteConfig = vi.fn();
+
+vi.mock('../api/sites', () => ({
+  getSiteConfig: () => Promise.resolve({ scan_schedule_cron: null }),
+  updateSiteConfig: (...args: unknown[]) => mockUpdateSiteConfig(...args),
+}));
+
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function createQueryClient() {
@@ -210,5 +217,32 @@ describe('SiteScannerTab', () => {
     });
     expect(screen.getByText('First scan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Trigger Scan' })).toBeDisabled();
+  });
+
+  it("shows an extension's reason when a scan is refused", async () => {
+    mockListScans.mockResolvedValue([]);
+    mockTriggerScan.mockRejectedValue({
+      response: { status: 403, data: { detail: 'Scans are paused', code: 'action_refused' } },
+    });
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Trigger Scan' }));
+
+    expect(await screen.findByText('Scans are paused')).toBeInTheDocument();
+  });
+
+  it('puts the schedule back and shows the reason when a change is refused', async () => {
+    mockListScans.mockResolvedValue([]);
+    mockUpdateSiteConfig.mockRejectedValue({
+      response: { status: 403, data: { detail: 'Changes are paused', code: 'action_refused' } },
+    });
+    renderTab();
+
+    const select = await screen.findByRole('combobox');
+    const saved = (select as HTMLSelectElement).value;
+    fireEvent.change(select, { target: { value: 'weekly' } });
+
+    expect(await screen.findByText('Changes are paused')).toBeInTheDocument();
+    expect(select).toHaveValue(saved);
   });
 });
